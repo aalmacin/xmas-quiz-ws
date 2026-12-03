@@ -212,13 +212,13 @@
   .eyebrow { font-weight: 700; font-size: 0.8125rem; letter-spacing: 0.08em; text-transform: uppercase; }
   .size { font-size: 0.875rem; color: var(--muted); }
 
-  .assignment { display: flex; flex-direction: column; gap: 2px; }
+  .assignment { display: flex; flex-direction: column; gap: 2px; margin: auto 0 0; }
   .assignment dt { font-size: 0.75rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
   .assignment dd { margin: 0 0 8px; overflow-wrap: anywhere; }
   .assignment dd:last-child { margin-bottom: 0; }
   .activity { font-family: var(--display); font-size: 1.35rem; line-height: 1.15; }
   .theme { font-weight: 600; font-size: 1.0625rem; }
-  .group.empty .activity, .group.empty .theme { color: #6d74a6; }
+  .activity.sealed, .theme.sealed { color: #6d74a6; }
 
   .members { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
   .members li {
@@ -229,7 +229,7 @@
     overflow-wrap: anywhere;
     min-height: 2.4em;
   }
-  .group.empty .members li { background: none; border: 1px dashed var(--line); }
+  .members.sealed li { background: none; border: 1px dashed var(--line); }
 
   .reveal-btn {
     color: #1b1503;
@@ -240,7 +240,7 @@
   .reveal-btn:hover:not(:disabled) { border-color: var(--c); filter: brightness(1.08); }
 
   .group.rolling { border-color: var(--c); }
-  .group.rolling .activity, .group.rolling .theme, .group.rolling .members li { opacity: 0.6; }
+  .assignment dd.rolling, .members.rolling li { opacity: 0.6; }
   .group.settled { animation: settle 420ms ease-out; }
   @keyframes settle {
     0% { transform: scale(1.04); box-shadow: 0 0 0 3px var(--c); }
@@ -259,7 +259,7 @@
 <div class="wrap">
   <header class="masthead">
     <h1>Christmas <span>Performance</span> Draw</h1>
-    <p class="lede">Fifteen people go in. The draw sorts them into groups of 1, 2, 3, 4 and 5, then hands each group an activity and a theme to perform. You reveal the groups one click at a time.</p>
+    <p class="lede">Fifteen people go in. The draw sorts them into groups of 1, 2, 3, 4 and 5, then hands each group an activity and a theme to perform. You reveal it one click at a time: every group's members first, then the themes, then the activities.</p>
   </header>
 
   <main>
@@ -356,7 +356,13 @@
   var statusEl = $('status');
   var groupsEl = $('groups');
 
-  var result = null;   // { drawnAt, revealed: [bool x5], groups: [{ size, activity, theme, members }] }
+  // steps[i] counts how much of group i is revealed: 0 nothing, 1 members, 2 + theme, 3 + activity.
+  var result = null;   // { drawnAt, steps: [0-3 x5], groups: [{ size, activity, theme, members }] }
+  var ROUNDS = [
+    { button: 'Reveal members', plural: 'members' },
+    { button: 'Reveal theme', plural: 'themes' },
+    { button: 'Reveal activity', plural: 'activities' }
+  ];
   var cards = [];
 
   /* ---------- helpers ---------- */
@@ -441,7 +447,7 @@
   function buildCards() {
     SIZES.forEach(function (size, i) {
       var card = document.createElement('article');
-      card.className = 'group empty';
+      card.className = 'group';
       card.style.setProperty('--c', 'var(--g' + (i + 1) + ')');
 
       var head = document.createElement('div');
@@ -461,13 +467,11 @@
       head.appendChild(num);
       head.appendChild(headText);
 
-      var dl = document.createElement('dl');
-      dl.className = 'assignment';
-      var dtA = document.createElement('dt'); dtA.textContent = 'Activity';
-      var ddA = document.createElement('dd'); ddA.className = 'activity';
-      var dtT = document.createElement('dt'); dtT.textContent = 'Theme';
-      var ddT = document.createElement('dd'); ddT.className = 'theme';
-      dl.appendChild(dtA); dl.appendChild(ddA); dl.appendChild(dtT); dl.appendChild(ddT);
+      var revealBtn = document.createElement('button');
+      revealBtn.type = 'button';
+      revealBtn.className = 'reveal-btn';
+      revealBtn.hidden = true;
+      revealBtn.addEventListener('click', function () { revealNext(i); });
 
       var ul = document.createElement('ul');
       ul.className = 'members';
@@ -478,92 +482,111 @@
         items.push(li);
       }
 
-      var revealBtn = document.createElement('button');
-      revealBtn.type = 'button';
-      revealBtn.className = 'reveal-btn';
-      revealBtn.textContent = 'Reveal group ' + (i + 1);
-      revealBtn.hidden = true;
-      revealBtn.addEventListener('click', function () { revealGroup(i); });
+      // Shown in the order they are revealed: members, theme, activity.
+      var dl = document.createElement('dl');
+      dl.className = 'assignment';
+      var dtT = document.createElement('dt'); dtT.textContent = 'Theme';
+      var ddT = document.createElement('dd'); ddT.className = 'theme';
+      var dtA = document.createElement('dt'); dtA.textContent = 'Activity';
+      var ddA = document.createElement('dd'); ddA.className = 'activity';
+      dl.appendChild(dtT); dl.appendChild(ddT); dl.appendChild(dtA); dl.appendChild(ddA);
 
       card.appendChild(head);
       card.appendChild(revealBtn);
-      card.appendChild(dl);
       card.appendChild(ul);
+      card.appendChild(dl);
       groupsEl.appendChild(card);
-      cards.push({ el: card, activity: ddA, theme: ddT, items: items, revealBtn: revealBtn });
+      cards.push({ el: card, list: ul, items: items, theme: ddT, activity: ddA, revealBtn: revealBtn, rolling: false });
     });
   }
 
-  function fillCard(i, group) {
-    var card = cards[i];
-    card.activity.textContent = group.activity;
-    card.theme.textContent = group.theme;
-    card.items.forEach(function (li, k) { li.textContent = group.members[k] || ''; });
-    card.el.classList.remove('empty');
+  function setText(el, value, placeholder) {
+    el.textContent = value == null ? placeholder : value;
+    el.classList.toggle('sealed', value == null);
+    el.classList.remove('rolling');
   }
 
-  function clearCard(i, placeholder) {
-    var card = cards[i];
-    card.activity.textContent = placeholder;
-    card.theme.textContent = placeholder;
-    card.items.forEach(function (li) { li.textContent = ''; });
-    card.el.classList.add('empty');
-    card.el.classList.remove('rolling', 'settled');
+  function setMembers(card, members) {
+    card.items.forEach(function (li, k) { li.textContent = members ? members[k] : ''; });
+    card.list.classList.toggle('sealed', !members);
+    card.list.classList.remove('rolling');
   }
 
-  function allRevealed() {
-    return !!result && result.revealed.every(Boolean);
+  // Draw a card showing only the parts of its group revealed so far.
+  function renderCard(i) {
+    var card = cards[i];
+    var step = result ? result.steps[i] : 0;
+    var group = result ? result.groups[i] : null;
+    var placeholder = result ? 'Sealed' : 'Waiting for the draw';
+    setMembers(card, step >= 1 ? group.members : null);
+    setText(card.theme, step >= 2 ? group.theme : null, placeholder);
+    setText(card.activity, step >= 3 ? group.activity : null, placeholder);
+  }
+
+  // The current round is the earliest one some group has not finished:
+  // 0 members, 1 themes, 2 activities, 3 everything revealed.
+  function currentRound() {
+    return result ? Math.min.apply(null, result.steps) : ROUNDS.length;
+  }
+
+  function updateControls() {
+    var round = currentRound();
+    cards.forEach(function (card, i) {
+      var waiting = !!result && round < ROUNDS.length && result.steps[i] === round;
+      // While a reveal is under way the button keeps its space even when this
+      // group has had its turn, so the cards do not jump around between clicks.
+      card.revealBtn.hidden = !result || round >= ROUNDS.length;
+      card.revealBtn.style.visibility = waiting ? '' : 'hidden';
+      card.revealBtn.disabled = card.rolling;
+      if (waiting) {
+        card.revealBtn.textContent = ROUNDS[round].button;
+        card.revealBtn.setAttribute('aria-label', ROUNDS[round].button + ' for group ' + (i + 1));
+      }
+    });
+    $('copy-btn').disabled = !(result && round >= ROUNDS.length);
   }
 
   function showResult() {
     $('copy-fallback').hidden = true;
-    if (!result) {
-      cards.forEach(function (card, i) {
-        clearCard(i, 'Waiting for the draw');
-        card.revealBtn.hidden = true;
-      });
-      $('drawn-at').textContent = 'Not drawn yet';
-      $('copy-btn').disabled = true;
-      drawBtn.textContent = 'Draw the groups';
-      return;
-    }
-    drawBtn.textContent = 'Draw again';
-    $('drawn-at').textContent = 'Drawn ' + formatTime(result.drawnAt);
-    result.groups.forEach(function (group, i) {
-      var card = cards[i];
-      if (result.revealed[i]) {
-        card.el.classList.remove('rolling', 'settled');
-        fillCard(i, group);
-        card.revealBtn.hidden = true;
-      } else {
-        clearCard(i, 'Sealed');
-        card.revealBtn.hidden = false;
-        card.revealBtn.disabled = false;
-      }
+    cards.forEach(function (card, i) {
+      card.rolling = false;
+      card.el.classList.remove('rolling', 'settled');
+      renderCard(i);
     });
-    $('copy-btn').disabled = !allRevealed();
+    updateControls();
+    $('drawn-at').textContent = result ? 'Drawn ' + formatTime(result.drawnAt) : 'Not drawn yet';
+    drawBtn.textContent = result ? 'Draw again' : 'Draw the groups';
   }
 
-  // Reveal one group when its button is clicked: flicker through
-  // possibilities, then land on what was drawn for it.
-  function revealGroup(index) {
-    if (!result || result.revealed[index]) return;
+  // Reveal the next part of one group. Every group must finish the current
+  // round (members, then themes, then activities) before the next one opens.
+  function revealNext(index) {
+    if (!result) return;
     var current = result;
-    var group = current.groups[index];
+    var round = currentRound();
     var card = cards[index];
+    if (round >= ROUNDS.length || current.steps[index] !== round || card.rolling) return;
+    var group = current.groups[index];
 
     var finish = function () {
-      current.revealed[index] = true;
+      card.rolling = false;
+      current.steps[index] = round + 1;
       save();
-      card.revealBtn.hidden = true;
-      card.el.classList.remove('rolling');
-      fillCard(index, group);
+      renderCard(index);
+      card.el.classList.remove('rolling', 'settled');
+      void card.el.offsetWidth;            // restart the landing animation
       card.el.classList.add('settled');
-      $('copy-btn').disabled = !allRevealed();
-      var left = current.revealed.filter(function (r) { return !r; }).length;
-      setStatus(left === 0
-        ? 'All groups are revealed. Copy the results to share them.'
-        : plural(left, 'group', 'groups') + ' left to reveal.', false);
+      updateControls();
+
+      var now = currentRound();
+      if (now >= ROUNDS.length) {
+        setStatus('Everything is revealed. Copy the results to share them.', false);
+      } else if (now > round) {
+        setStatus('All ' + ROUNDS[round].plural + ' are out. Next, reveal the ' + ROUNDS[now].plural + '.', false);
+      } else {
+        var left = current.steps.filter(function (st) { return st === round; }).length;
+        setStatus(plural(left, 'group', 'groups') + ' left in the ' + ROUNDS[round].plural + ' round.', false);
+      }
     };
 
     var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -579,8 +602,22 @@
     if (themes.length < 5) themes = current.groups.map(function (g) { return g.theme; });
     var pick = function (list) { return list[Math.floor(Math.random() * list.length)]; };
 
+    // Flicker through possibilities for this part, then land on what was drawn.
+    var flicker = [
+      function () {
+        card.items.forEach(function (li) { li.textContent = pick(names); });
+        card.list.classList.remove('sealed');
+      },
+      function () { card.theme.textContent = pick(themes); card.theme.classList.remove('sealed'); },
+      function () { card.activity.textContent = pick(activities); card.activity.classList.remove('sealed'); }
+    ][round];
+    var part = [card.list, card.theme, card.activity][round];
+
+    card.rolling = true;
     card.revealBtn.disabled = true;
+    card.el.classList.remove('settled');
     card.el.classList.add('rolling');
+    part.classList.add('rolling');
     var started = Date.now();
     var timer = setInterval(function () {
       if (result !== current) { clearInterval(timer); return; }   // a new draw replaced this one
@@ -589,9 +626,7 @@
         finish();
         return;
       }
-      var fake = [];
-      for (var k = 0; k < group.size; k++) fake.push(pick(names));
-      fillCard(index, { activity: pick(activities), theme: pick(themes), members: fake });
+      flicker();
     }, 75);
   }
 
@@ -642,7 +677,7 @@
     var cursor = 0;
     result = {
       drawnAt: Date.now(),
-      revealed: SIZES.map(function () { return false; }),
+      steps: SIZES.map(function () { return 0; }),
       groups: SIZES.map(function (size, i) {
         var members = names.slice(cursor, cursor + size);
         cursor += size;
@@ -650,7 +685,7 @@
       })
     };
     save();
-    setStatus('The draw is locked in. Click each group to reveal it.', false);
+    setStatus('The draw is locked in. Start by revealing each group\'s members.', false);
     showResult();
     if (window.matchMedia && window.matchMedia('(max-width: 820px)').matches) {
       $('results').scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -770,8 +805,16 @@
     themesInput.value = typeof saved.themes === 'string' && saved.themes.trim()
       ? saved.themes : DEFAULT_THEMES.join('\n');
     result = validResult(saved.result) ? saved.result : null;
-    if (result && !(Array.isArray(result.revealed) && result.revealed.length === SIZES.length)) {
-      result.revealed = SIZES.map(function () { return true; });
+    if (result) {
+      // Draws saved by earlier versions of this page count as fully revealed
+      // unless they recorded which groups were still sealed.
+      var old = Array.isArray(result.revealed) && result.revealed.length === SIZES.length ? result.revealed : null;
+      var steps = Array.isArray(result.steps) && result.steps.length === SIZES.length ? result.steps : null;
+      result.steps = SIZES.map(function (_, i) {
+        if (steps) return Math.max(0, Math.min(ROUNDS.length, Math.floor(Number(steps[i])) || 0));
+        return old && !old[i] ? 0 : ROUNDS.length;
+      });
+      delete result.revealed;
     }
 
     buildCards();
