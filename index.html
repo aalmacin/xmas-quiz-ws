@@ -1,0 +1,758 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Christmas Performance Draw</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bungee&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  /* Layout idea: a parol-lit night. Setup column on the left, five group cards on the right,
+     each card topped with one colour from the banderitas strung across the page. */
+  :root {
+    color-scheme: dark;
+    --night: #131735;
+    --panel: #1c2250;
+    --panel-2: #262d66;
+    --line: #353d7d;
+    --capiz: #f5f0e4;
+    --muted: #aeb3d6;
+    --star: #ffcc3d;
+    --g1: #ffcc3d;
+    --g2: #ff5c93;
+    --g3: #35c98f;
+    --g4: #4cc9f0;
+    --g5: #ff8a3d;
+    --bad: #ff8f8f;
+    --display: "Bungee", "Arial Black", Impact, sans-serif;
+    --body: "Figtree", "Segoe UI", system-ui, -apple-system, sans-serif;
+  }
+
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    background: var(--night) radial-gradient(900px 420px at 80% -120px, #2b3380 0%, transparent 70%) no-repeat;
+    color: var(--capiz);
+    font-family: var(--body);
+    font-size: 16px;
+    line-height: 1.5;
+  }
+
+  .banderitas {
+    height: 16px;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='16'%3E%3Cpath d='M0 0h24L12 16z' fill='%23ffcc3d'/%3E%3Cpath d='M24 0h24L36 16z' fill='%23ff5c93'/%3E%3Cpath d='M48 0h24L60 16z' fill='%2335c98f'/%3E%3Cpath d='M72 0h24L84 16z' fill='%234cc9f0'/%3E%3Cpath d='M96 0h24L108 16z' fill='%23ff8a3d'/%3E%3C/svg%3E") repeat-x;
+  }
+
+  .wrap { max-width: 1140px; margin: 0 auto; padding: 28px 16px 56px; }
+
+  .masthead { display: flex; flex-direction: column; gap: 8px; margin-bottom: 28px; }
+  h1 {
+    font-family: var(--display);
+    font-weight: 400;
+    font-size: clamp(1.7rem, 5.2vw, 3rem);
+    line-height: 1.05;
+    margin: 0;
+    text-wrap: balance;
+    letter-spacing: 0.01em;
+  }
+  h1 span { color: var(--star); }
+  .lede { margin: 0; max-width: 60ch; color: var(--muted); }
+
+  main {
+    display: grid;
+    grid-template-columns: minmax(280px, 340px) minmax(0, 1fr);
+    grid-template-areas: "names results" "options results";
+    grid-template-rows: auto 1fr;
+    gap: 20px 28px;
+    align-items: start;
+  }
+  #names-panel { grid-area: names; }
+  #results { grid-area: results; }
+  #options-panel { grid-area: options; }
+
+  @media (max-width: 820px) {
+    main {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-areas: "names" "results" "options";
+      grid-template-rows: auto;
+    }
+  }
+
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  h2 {
+    font-family: var(--display);
+    font-weight: 400;
+    font-size: 1.05rem;
+    letter-spacing: 0.03em;
+    margin: 0;
+  }
+
+  .field { display: flex; flex-direction: column; gap: 6px; }
+  .field-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+  label { font-weight: 600; }
+  .hint { margin: 0; font-size: 0.875rem; color: var(--muted); }
+
+  .count {
+    font-variant-numeric: tabular-nums;
+    font-weight: 700;
+    font-size: 0.875rem;
+    padding: 2px 10px;
+    border-radius: 999px;
+    background: var(--panel-2);
+    color: var(--muted);
+    white-space: nowrap;
+  }
+  .count.ready { background: var(--g3); color: #06281b; }
+  .count.over { background: var(--bad); color: #3a0b0b; }
+
+  textarea {
+    width: 100%;
+    font: inherit;
+    line-height: 1.55;
+    color: var(--capiz);
+    background: var(--night);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 10px 12px;
+    resize: vertical;
+  }
+  textarea::placeholder { color: #7178a8; }
+
+  button {
+    font: inherit;
+    font-weight: 700;
+    color: var(--capiz);
+    background: var(--panel-2);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 10px 16px;
+    cursor: pointer;
+  }
+  button:hover:not(:disabled) { border-color: var(--muted); }
+  button:disabled { opacity: 0.5; cursor: not-allowed; }
+  button.primary {
+    font-family: var(--display);
+    font-weight: 400;
+    font-size: 1.15rem;
+    letter-spacing: 0.03em;
+    color: #2a1d00;
+    background: var(--star);
+    border-color: var(--star);
+    padding: 14px 16px;
+    box-shadow: 0 4px 0 #b98a0f;
+  }
+  button.primary:hover:not(:disabled) { border-color: var(--star); filter: brightness(1.06); }
+  button.primary:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 1px 0 #b98a0f; }
+  button.link {
+    align-self: flex-start;
+    background: none;
+    border: none;
+    padding: 0;
+    color: var(--g4);
+    font-weight: 600;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  :focus-visible { outline: 3px solid var(--g4); outline-offset: 2px; }
+
+  .status { margin: 0; min-height: 1.5em; font-size: 0.9375rem; color: var(--muted); }
+  .status.bad { color: var(--bad); }
+
+  .confirm { display: flex; flex-direction: column; gap: 10px; }
+  .confirm p { margin: 0; font-weight: 600; }
+  .confirm-buttons { display: flex; flex-wrap: wrap; gap: 10px; }
+  .confirm-buttons button { flex: 1 1 120px; }
+
+  [hidden] { display: none !important; }
+
+  /* Results */
+  #results { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+  .results-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; }
+  .results-head h2 { font-size: 1.25rem; }
+  .drawn-at { margin: 2px 0 0; font-size: 0.875rem; color: var(--muted); }
+
+  .groups {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(215px, 1fr));
+    gap: 16px;
+  }
+
+  .group {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-top: 6px solid var(--c);
+    border-radius: 14px;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-width: 0;
+  }
+  .group-head { display: flex; align-items: center; gap: 12px; }
+  .num {
+    font-family: var(--display);
+    font-size: 2.4rem;
+    line-height: 1;
+    color: var(--c);
+    min-width: 1.1ch;
+  }
+  .group-head p { margin: 0; }
+  .eyebrow { font-weight: 700; font-size: 0.8125rem; letter-spacing: 0.08em; text-transform: uppercase; }
+  .size { font-size: 0.875rem; color: var(--muted); }
+
+  .assignment { display: flex; flex-direction: column; gap: 2px; }
+  .assignment dt { font-size: 0.75rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+  .assignment dd { margin: 0 0 8px; overflow-wrap: anywhere; }
+  .assignment dd:last-child { margin-bottom: 0; }
+  .activity { font-family: var(--display); font-size: 1.35rem; line-height: 1.15; }
+  .theme { font-weight: 600; font-size: 1.0625rem; }
+  .group.empty .activity, .group.empty .theme { color: #6d74a6; }
+
+  .members { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+  .members li {
+    padding: 7px 12px;
+    border-radius: 8px;
+    background: var(--panel-2);
+    font-weight: 600;
+    overflow-wrap: anywhere;
+    min-height: 2.4em;
+  }
+  .group.empty .members li { background: none; border: 1px dashed var(--line); }
+
+  .group.rolling { border-color: var(--c); }
+  .group.rolling .activity, .group.rolling .theme, .group.rolling .members li { opacity: 0.6; }
+  .group.settled { animation: settle 420ms ease-out; }
+  @keyframes settle {
+    0% { transform: scale(1.04); box-shadow: 0 0 0 3px var(--c); }
+    100% { transform: scale(1); box-shadow: 0 0 0 0 transparent; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .group.settled { animation: none; }
+    button.primary:active:not(:disabled) { transform: none; }
+  }
+
+  .copy-fallback { display: flex; flex-direction: column; gap: 6px; }
+</style>
+</head>
+<body>
+<div class="banderitas" aria-hidden="true"></div>
+<div class="wrap">
+  <header class="masthead">
+    <h1>Christmas <span>Performance</span> Draw</h1>
+    <p class="lede">Fifteen people go in. The draw sorts them into groups of 1, 2, 3, 4 and 5, then hands each group an activity and a theme to perform.</p>
+  </header>
+
+  <main>
+    <section class="panel" id="names-panel" aria-labelledby="names-title">
+      <div class="field">
+        <div class="field-head">
+          <label for="names-input" id="names-title">Participants</label>
+          <span class="count" id="names-count">0 / 15</span>
+        </div>
+        <textarea id="names-input" rows="15" spellcheck="false" autocomplete="off"
+          placeholder="One name per line&#10;Lola Nena&#10;Tito Boy&#10;Ate Joy&#10;…"></textarea>
+        <button type="button" class="link" id="sample-btn">Try it with sample names</button>
+      </div>
+
+      <button type="button" class="primary" id="draw-btn">Draw the groups</button>
+
+      <div class="confirm" id="confirm-box" hidden>
+        <p>Replace the current draw with a new one?</p>
+        <div class="confirm-buttons">
+          <button type="button" id="confirm-yes">Yes, draw again</button>
+          <button type="button" id="confirm-no">Keep this draw</button>
+        </div>
+      </div>
+
+      <p class="status" id="status" role="status" aria-live="polite"></p>
+    </section>
+
+    <section id="results" aria-labelledby="results-title">
+      <div class="results-head">
+        <div>
+          <h2 id="results-title">The groups</h2>
+          <p class="drawn-at" id="drawn-at">Not drawn yet</p>
+        </div>
+        <button type="button" id="copy-btn" disabled>Copy results</button>
+      </div>
+      <div class="groups" id="groups"></div>
+      <div class="copy-fallback" id="copy-fallback" hidden>
+        <label for="copy-text">Copying was blocked. Select this text and copy it yourself.</label>
+        <textarea id="copy-text" rows="12" readonly></textarea>
+      </div>
+    </section>
+
+    <section class="panel" id="options-panel" aria-labelledby="options-title">
+      <h2 id="options-title">Activities and themes</h2>
+      <div class="field">
+        <div class="field-head">
+          <label for="activities-input">Activities</label>
+          <span class="count" id="activities-count">5 / 5</span>
+        </div>
+        <textarea id="activities-input" rows="5" spellcheck="false" autocomplete="off"></textarea>
+        <p class="hint">Exactly five, one per line. Each group gets a different one.</p>
+      </div>
+      <div class="field">
+        <div class="field-head">
+          <label for="themes-input">Themes</label>
+          <span class="count" id="themes-count">0</span>
+        </div>
+        <textarea id="themes-input" rows="10" spellcheck="false" autocomplete="off"></textarea>
+        <p class="hint">Five or more, one per line. Five are picked at random and no theme repeats.</p>
+        <button type="button" class="link" id="reset-options">Restore the original lists</button>
+      </div>
+    </section>
+  </main>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  var SIZES = [1, 2, 3, 4, 5];
+  var TOTAL = 15;
+  var STORE_KEY = 'xmas-performance-draw-v1';
+
+  var DEFAULT_ACTIVITIES = ['Acting', 'Dancing', 'Singing', 'Lecture', 'Arts'];
+  var DEFAULT_THEMES = [
+    'Reindeer', 'Carol', 'Santa Claus', 'Snowman', 'Christmas Tree', 'Parol',
+    'Noche Buena', 'Simbang Gabi', 'Belen', 'Three Kings', 'Angels', 'Elves',
+    'Aguinaldo', 'Monito Monita', 'Karoling', 'Bibingka at Puto Bumbong',
+    'Star of Bethlehem', 'Candy Cane', 'Gingerbread', 'Christmas Lights',
+    'North Pole', 'Jingle Bells', 'Balikbayan Box', 'Ninong at Ninang',
+    'Hamon at Queso de Bola', 'Shepherds', 'Fruitcake', 'Media Noche'
+  ];
+  var SAMPLE_NAMES = [
+    'Lola Nena', 'Lolo Ben', 'Tita Baby', 'Tito Boy', 'Ate Joy',
+    'Kuya Jun', 'Ninang Liza', 'Ninong Rey', 'Mae', 'Paolo',
+    'Bea', 'Migs', 'Tin-tin', 'Jhun-jhun', 'Bunso'
+  ];
+
+  var $ = function (id) { return document.getElementById(id); };
+  var namesInput = $('names-input');
+  var activitiesInput = $('activities-input');
+  var themesInput = $('themes-input');
+  var drawBtn = $('draw-btn');
+  var statusEl = $('status');
+  var groupsEl = $('groups');
+
+  var result = null;   // { drawnAt, groups: [{ size, activity, theme, members }] }
+  var busy = false;
+  var cards = [];
+
+  /* ---------- helpers ---------- */
+
+  function nameList() {
+    return namesInput.value.split(/[\n,]/).map(function (s) { return s.trim(); }).filter(Boolean);
+  }
+  function lineList(el) {
+    return el.value.split('\n').map(function (s) { return s.trim(); }).filter(Boolean);
+  }
+
+  // Unbiased random integer in [0, n) from the browser's secure generator.
+  function randInt(n) {
+    var limit = Math.floor(0x100000000 / n) * n;
+    var buf = new Uint32Array(1);
+    var x;
+    do { crypto.getRandomValues(buf); x = buf[0]; } while (x >= limit);
+    return x % n;
+  }
+  function shuffle(list) {
+    var a = list.slice();
+    for (var i = a.length - 1; i > 0; i--) {
+      var j = randInt(i + 1);
+      var t = a[i]; a[i] = a[j]; a[j] = t;
+    }
+    return a;
+  }
+
+  function plural(n, one, many) { return n + ' ' + (n === 1 ? one : many); }
+
+  function firstDuplicate(list) {
+    var seen = {};
+    for (var i = 0; i < list.length; i++) {
+      var key = list[i].toLowerCase();
+      if (seen[key]) return list[i];
+      seen[key] = true;
+    }
+    return null;
+  }
+
+  function validate() {
+    var names = nameList();
+    var activities = lineList(activitiesInput);
+    var themes = lineList(themesInput);
+
+    if (names.length < TOTAL) {
+      return 'You have ' + plural(names.length, 'name', 'names') + '. Add ' + (TOTAL - names.length) + ' more to reach 15.';
+    }
+    if (names.length > TOTAL) {
+      return 'You have ' + names.length + ' names. Remove ' + (names.length - TOTAL) + ' to get down to 15.';
+    }
+    var dupName = firstDuplicate(names);
+    if (dupName) {
+      return '"' + dupName + '" is listed twice. Add an initial or nickname so every name is different.';
+    }
+    if (activities.length !== 5) {
+      return 'List exactly 5 activities, one for each group. You have ' + activities.length + '.';
+    }
+    var dupActivity = firstDuplicate(activities);
+    if (dupActivity) {
+      return 'The activity "' + dupActivity + '" is listed twice. Each group needs a different one.';
+    }
+    var uniqueThemes = dedupe(themes);
+    if (uniqueThemes.length < 5) {
+      return 'List at least 5 different themes. You have ' + uniqueThemes.length + '.';
+    }
+    return '';
+  }
+
+  function dedupe(list) {
+    var seen = {};
+    return list.filter(function (item) {
+      var key = item.toLowerCase();
+      if (seen[key]) return false;
+      seen[key] = true;
+      return true;
+    });
+  }
+
+  /* ---------- rendering ---------- */
+
+  function buildCards() {
+    SIZES.forEach(function (size, i) {
+      var card = document.createElement('article');
+      card.className = 'group empty';
+      card.style.setProperty('--c', 'var(--g' + (i + 1) + ')');
+
+      var head = document.createElement('div');
+      head.className = 'group-head';
+      var num = document.createElement('span');
+      num.className = 'num';
+      num.textContent = String(i + 1);
+      var headText = document.createElement('div');
+      var eyebrow = document.createElement('p');
+      eyebrow.className = 'eyebrow';
+      eyebrow.textContent = 'Group ' + (i + 1);
+      var sizeEl = document.createElement('p');
+      sizeEl.className = 'size';
+      sizeEl.textContent = size === 1 ? 'Solo' : size + ' people';
+      headText.appendChild(eyebrow);
+      headText.appendChild(sizeEl);
+      head.appendChild(num);
+      head.appendChild(headText);
+
+      var dl = document.createElement('dl');
+      dl.className = 'assignment';
+      var dtA = document.createElement('dt'); dtA.textContent = 'Activity';
+      var ddA = document.createElement('dd'); ddA.className = 'activity';
+      var dtT = document.createElement('dt'); dtT.textContent = 'Theme';
+      var ddT = document.createElement('dd'); ddT.className = 'theme';
+      dl.appendChild(dtA); dl.appendChild(ddA); dl.appendChild(dtT); dl.appendChild(ddT);
+
+      var ul = document.createElement('ul');
+      ul.className = 'members';
+      var items = [];
+      for (var k = 0; k < size; k++) {
+        var li = document.createElement('li');
+        ul.appendChild(li);
+        items.push(li);
+      }
+
+      card.appendChild(head);
+      card.appendChild(dl);
+      card.appendChild(ul);
+      groupsEl.appendChild(card);
+      cards.push({ el: card, activity: ddA, theme: ddT, items: items });
+    });
+  }
+
+  function fillCard(i, group) {
+    var card = cards[i];
+    card.activity.textContent = group.activity;
+    card.theme.textContent = group.theme;
+    card.items.forEach(function (li, k) { li.textContent = group.members[k] || ''; });
+    card.el.classList.remove('empty');
+  }
+
+  function clearCard(i) {
+    var card = cards[i];
+    card.activity.textContent = 'Waiting for the draw';
+    card.theme.textContent = 'Waiting for the draw';
+    card.items.forEach(function (li) { li.textContent = ''; });
+    card.el.classList.add('empty');
+    card.el.classList.remove('rolling', 'settled');
+  }
+
+  function showResult(animated) {
+    $('copy-fallback').hidden = true;
+    if (!result) {
+      cards.forEach(function (_, i) { clearCard(i); });
+      $('drawn-at').textContent = 'Not drawn yet';
+      $('copy-btn').disabled = true;
+      drawBtn.textContent = 'Draw the groups';
+      return;
+    }
+    drawBtn.textContent = 'Draw again';
+    $('drawn-at').textContent = 'Drawn ' + formatTime(result.drawnAt);
+
+    var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (!animated || reduce) {
+      result.groups.forEach(function (g, i) {
+        cards[i].el.classList.remove('rolling', 'settled');
+        fillCard(i, g);
+      });
+      $('copy-btn').disabled = false;
+      return;
+    }
+    rollReveal();
+  }
+
+  // One card at a time: flicker through possibilities, then land on the real draw.
+  function rollReveal() {
+    busy = true;
+    drawBtn.disabled = true;
+    $('copy-btn').disabled = true;
+    cards.forEach(function (_, i) { clearCard(i); });
+
+    var pool = { names: [], activities: [], themes: [] };
+    result.groups.forEach(function (g) {
+      pool.names = pool.names.concat(g.members);
+      pool.activities.push(g.activity);
+    });
+    pool.themes = dedupe(lineList(themesInput));
+    if (pool.themes.length < 5) pool.themes = result.groups.map(function (g) { return g.theme; });
+    var pick = function (list) { return list[Math.floor(Math.random() * list.length)]; };
+
+    var i = 0;
+    (function next() {
+      if (i >= cards.length) {
+        busy = false;
+        drawBtn.disabled = false;
+        $('copy-btn').disabled = false;
+        setStatus('The draw is done. Copy the results to share them.', false);
+        return;
+      }
+      var index = i;
+      var group = result.groups[index];
+      var card = cards[index];
+      var started = Date.now();
+      card.el.classList.add('rolling');
+      var timer = setInterval(function () {
+        if (Date.now() - started > 850) {
+          clearInterval(timer);
+          card.el.classList.remove('rolling');
+          fillCard(index, group);
+          card.el.classList.add('settled');
+          i++;
+          setTimeout(next, 280);
+          return;
+        }
+        var fake = [];
+        for (var k = 0; k < group.size; k++) fake.push(pick(pool.names));
+        fillCard(index, { activity: pick(pool.activities), theme: pick(pool.themes), members: fake });
+      }, 75);
+    })();
+  }
+
+  function formatTime(ms) {
+    try {
+      return new Date(ms).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+    } catch (e) {
+      return new Date(ms).toString();
+    }
+  }
+
+  function setStatus(text, bad) {
+    statusEl.textContent = text;
+    statusEl.classList.toggle('bad', !!bad);
+  }
+
+  function updateCounts() {
+    var n = nameList().length;
+    var namesCount = $('names-count');
+    namesCount.textContent = n + ' / ' + TOTAL;
+    namesCount.classList.toggle('ready', n === TOTAL);
+    namesCount.classList.toggle('over', n > TOTAL);
+
+    var a = lineList(activitiesInput).length;
+    var actCount = $('activities-count');
+    actCount.textContent = a + ' / 5';
+    actCount.classList.toggle('ready', a === 5);
+    actCount.classList.toggle('over', a > 5);
+
+    var t = dedupe(lineList(themesInput)).length;
+    var themeCount = $('themes-count');
+    themeCount.textContent = String(t);
+    themeCount.classList.toggle('ready', t >= 5);
+
+    $('sample-btn').hidden = n > 0;
+  }
+
+  /* ---------- the draw ---------- */
+
+  function draw() {
+    var problem = validate();
+    if (problem) { setStatus(problem, true); return; }
+
+    var names = shuffle(nameList());
+    var activities = shuffle(lineList(activitiesInput));
+    var themes = shuffle(dedupe(lineList(themesInput))).slice(0, SIZES.length);
+
+    var cursor = 0;
+    result = {
+      drawnAt: Date.now(),
+      groups: SIZES.map(function (size, i) {
+        var members = names.slice(cursor, cursor + size);
+        cursor += size;
+        return { size: size, activity: activities[i], theme: themes[i], members: members };
+      })
+    };
+    save();
+    setStatus('Drawing…', false);
+    showResult(true);
+    if (window.matchMedia && window.matchMedia('(max-width: 820px)').matches) {
+      $('results').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }
+
+  function resultText() {
+    var out = ['Christmas Performance Draw', ''];
+    result.groups.forEach(function (g, i) {
+      out.push('Group ' + (i + 1) + ' (' + (g.size === 1 ? 'solo' : g.size + ' people') + ')');
+      out.push('Activity: ' + g.activity);
+      out.push('Theme: ' + g.theme);
+      g.members.forEach(function (m) { out.push('- ' + m); });
+      out.push('');
+    });
+    return out.join('\n').trim();
+  }
+
+  function showCopyFallback(text) {
+    var box = $('copy-fallback');
+    var area = $('copy-text');
+    box.hidden = false;
+    area.value = text;
+    area.focus();
+    area.select();
+  }
+
+  /* ---------- persistence ---------- */
+
+  function getState() {
+    return {
+      names: namesInput.value,
+      activities: activitiesInput.value,
+      themes: themesInput.value,
+      result: result
+    };
+  }
+
+  function save() {
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(getState())); } catch (e) { /* storage unavailable */ }
+  }
+
+  function load() {
+    try { return JSON.parse(localStorage.getItem(STORE_KEY)) || {}; } catch (e) { return {}; }
+  }
+
+  function validResult(r) {
+    return !!(r && Array.isArray(r.groups) && r.groups.length === SIZES.length &&
+      r.groups.every(function (g, i) {
+        return g && Array.isArray(g.members) && g.members.length === SIZES[i] &&
+          typeof g.activity === 'string' && typeof g.theme === 'string';
+      }));
+  }
+
+  /* ---------- events ---------- */
+
+  function hideConfirm() {
+    $('confirm-box').hidden = true;
+    drawBtn.hidden = false;
+  }
+
+  drawBtn.addEventListener('click', function () {
+    if (busy) return;
+    var problem = validate();
+    if (problem) { setStatus(problem, true); return; }
+    if (result) {
+      drawBtn.hidden = true;
+      $('confirm-box').hidden = false;
+      setStatus('', false);
+      $('confirm-no').focus();
+      return;
+    }
+    draw();
+  });
+
+  $('confirm-yes').addEventListener('click', function () { hideConfirm(); draw(); });
+  $('confirm-no').addEventListener('click', function () { hideConfirm(); drawBtn.focus(); });
+
+  $('sample-btn').addEventListener('click', function () {
+    namesInput.value = SAMPLE_NAMES.join('\n');
+    onEdit();
+    setStatus('Sample names added. Replace them with your own before the real draw.', false);
+  });
+
+  $('reset-options').addEventListener('click', function () {
+    activitiesInput.value = DEFAULT_ACTIVITIES.join('\n');
+    themesInput.value = DEFAULT_THEMES.join('\n');
+    onEdit();
+  });
+
+  $('copy-btn').addEventListener('click', function () {
+    if (!result) return;
+    var text = resultText();
+    var done = function () { setStatus('Results copied. Paste them into your group chat.', false); };
+    try {
+      navigator.clipboard.writeText(text).then(done, function () { showCopyFallback(text); });
+    } catch (e) {
+      showCopyFallback(text);
+    }
+  });
+
+  function onEdit() {
+    updateCounts();
+    save();
+    if (statusEl.classList.contains('bad')) setStatus(validate(), true);
+  }
+  [namesInput, activitiesInput, themesInput].forEach(function (el) {
+    el.addEventListener('input', onEdit);
+  });
+
+  /* ---------- start ---------- */
+
+  function start(hotData) {
+    var saved = hotData && typeof hotData.names === 'string' ? hotData : load();
+    namesInput.value = typeof saved.names === 'string' ? saved.names : '';
+    activitiesInput.value = typeof saved.activities === 'string' && saved.activities.trim()
+      ? saved.activities : DEFAULT_ACTIVITIES.join('\n');
+    themesInput.value = typeof saved.themes === 'string' && saved.themes.trim()
+      ? saved.themes : DEFAULT_THEMES.join('\n');
+    result = validResult(saved.result) ? saved.result : null;
+
+    buildCards();
+    updateCounts();
+    showResult(false);
+  }
+
+  var hot = window.claude && window.claude.hot;
+  if (hot && hot.snapshot) hot.snapshot(getState);
+  if (hot && hot.ready) hot.ready(start);
+  else start((hot && hot.data) || {});
+})();
+</script>
+</body>
+</html>
